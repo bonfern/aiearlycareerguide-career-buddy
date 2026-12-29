@@ -27,7 +27,6 @@ RAZORPAY_LIVE_KEY_SECRET=<secret>
 RAZORPAY_LIVE_WEBHOOK_SECRET=<independently generated secret, at least 16 characters>
 PUBLIC_SITE_ORIGIN=https://www.aiearlycareerguide.com,https://aiearlycareerguide-career-buddy.vercel.app
 LIVE_PAID_CHECKOUT_ENABLED=0
-FREE_REPORT_DAILY_LIMIT=5
 LIVE_COUPONS_JSON={"EARLY30":30}
 ```
 To allow **real paid** checkout after webhook and real-charge verification, change `LIVE_PAID_CHECKOUT_ENABLED=1` and redeploy. This charges real funds.
@@ -47,4 +46,3 @@ Before public marketing: review consent, terms/refunds/privacy against the actua
 
 ## V5.31: Guest Free Snapshot
 
-See [V5_31_RELEASE_NOTES.md](V5_31_RELEASE_NOTES.md) for rollout and QA. In public-live mode guest access is enabled by default; `DISABLE_GUEST_SNAPSHOT=1` disables it. Optional rate limits: `GUEST_STARTS_PER_IP_DAY=15` and `GUEST_REPORTS_PER_IP_DAY=5`. Revisit the existing `FREE_REPORT_DAILY_LIMIT=5` before running ads: this is a global daily limit, not five per person. V5.32 public-live paid purchases may use secure purchase sessions without OTP; account recovery uses emailed one-time return links. Owner/admin email verification remains in place. See V5_32_RELEASE_NOTES.md and validate the live flow on a preview deployment.

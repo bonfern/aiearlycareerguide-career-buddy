@@ -21,7 +21,6 @@
 2. Deploy Vercel **Production**. The site remains at `https://www.aiearlycareerguide.com/professionals/` through the existing rewrite.
 3. Test a new verified email, complete all nine questions, use Previous, then generate a free report; inspect both the on-screen and downloadable PDF report.
 4. Repeat with a student/no-experience profile and Skip on the example, without treating absent examples as evidence.
-5. Confirm model usage entries for `free-personal-insight` and cache behaviour. Monitor free API costs and the existing daily cap.
 6. Existing live payment configuration is unchanged. Verify the checkout readiness separately before accepting payments.
 
 ## Validation limitations

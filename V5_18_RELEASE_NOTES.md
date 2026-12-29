@@ -4,7 +4,6 @@
 1. Extract the ZIP and replace the files in the existing `aiearlycareerguide-career-buddy` repository. Do not upload it into the Student or main website repository.
 2. Wait for Vercel Production to deploy, then refresh https://www.aiearlycareerguide.com/professionals/ (hard refresh once if needed).
 3. Existing Firebase, OpenAI, Resend, Razorpay, coupons, payment keys and webhook settings remain unchanged.
-4. Leave `ENFORCE_FREE_BROWSER_LIMIT` unset or set it to `0`. The code **defaults to disabled** for testing. Account-level saved reports and `FREE_REPORT_DAILY_LIMIT` are still enforced.
 5. Test with a new verified email or an existing account that has not created a free report. Completed older reports remain accessible.
 
 ## Free discovery questions
