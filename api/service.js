@@ -806,12 +806,9 @@ async function report(req,res){
 async function freeReport(req,res){
  const {store,ref}=await getSession(req),body=jsonBody(req),key=body.requestId;
  if(!validId(key))fail(400,'Request ID missing.');
- const dateKey=new Date(now()).toISOString().slice(0,10);
- const dailyLimit=Math.min(200,Math.max(1,Number(process.env.FREE_REPORT_DAILY_LIMIT||25)));
- const limitRef=store.collection('buddyPreviewLimits').doc(`free-report-${dateKey}`);
  const start=await store.runTransaction(async tx=>{
   const bRef=browserRef(store,req);
-  const [snap,limitSnap,bSnap]=await Promise.all([tx.get(ref),tx.get(limitRef),bRef?tx.get(bRef):Promise.resolve(null)]),s=snap.data();
+  const [snap,bSnap]=await Promise.all([tx.get(ref),bRef?tx.get(bRef):Promise.resolve(null)]),s=snap.data();
   assertFreeBrowser(browserClaimFromSnapshot(bSnap),s?.id);
   if(s&&s.consent?.version!==CONSENT_VERSION)fail(403,'Please sign out and verify your email again to review the updated Privacy Policy.');
   if(!s)fail(401,'Session unavailable.');
@@ -821,16 +818,7 @@ async function freeReport(req,res){
   if(!freeIntakeComplete(s.quickAnswers||{},s.quickSkipped||[]))fail(409,'Please finish your free discovery questions before generating the snapshot.');
   if(!freeReadiness(s.profile).ready)fail(409,'Your answers are incomplete. Please review the questionnaire.');
   if(s.busy?.until>now())fail(409,'Another request is processing.');
-  if((limitSnap.data()?.count||0)>=dailyLimit)fail(429,'Free snapshot capacity has been reached today. Please try again tomorrow.');
-  if(s.guest){
-   const network=requestIpKey(req,'guest-report'),netRef=network?store.collection('buddyGuestReportLimitsV1').doc(network):null;
-   if(netRef){const netSnap=await tx.get(netRef),cap=Math.min(30,Math.max(1,Number(process.env.GUEST_REPORTS_PER_IP_DAY||5)));
-    if(Number(netSnap.data()?.count||0)>=cap)fail(429,'Free reports have reached the daily limit for this network. Please try tomorrow.');
-    tx.set(netRef,{count:Number(netSnap.data()?.count||0)+1,updatedAt:now()});
-   }
-  }
   if(bRef&&!bSnap.exists)tx.create(bRef,{ownerId:s.id,claimedAt:now(),source:'free-snapshot'});
-  tx.set(limitRef,{count:(limitSnap.data()?.count||0)+1,dateKey,updatedAt:now()});
   tx.update(ref,{busy:{id:key,until:now()+210000}});
   return {profile:s.profile};
  });
@@ -894,7 +882,10 @@ async function freeReport(req,res){
   });
   await recordFunnel(req,'snapshot_generated');
   return out(res,200,{state,notice:personalFallback?'Your snapshot is ready with conservative guidance based on your answers.': 'Your personalised career snapshot is ready.'});
- }catch(e){await release(ref,key);throw e;}
+ }catch(e){
+  await release(ref,key);
+  throw e;
+ }
 }
 
 function previewCoupons(){
@@ -1361,7 +1352,7 @@ export default async function handler(req,res){
   if(paymentMode()==='unconfigured')fail(503,'Explicit payment mode must be configured on Vercel.');
   if(publicLiveMode() && paymentMode()!=='razorpay_live')fail(503,'Live payment configuration required.');
   if(publicLiveMode() && ['mockPurchase','testCheckout','testPaymentVerify','testPaymentStatus','ownerReset'].includes(action))fail(404,'Route not found.');
-  if(action==='config'&&req.method==='GET')return out(res,200,{guestEnabled:guestEnabled(),configured:configured(),privatePreview:accessCodeRequired(),mode:publicLiveMode()?'verified-email-public-live':paymentMode()==='razorpay_live'?'verified-email-private-live':'verified-email-owner-preview',paymentsEnabled:paymentMode()==='razorpay_live'?liveConfigured():testPaymentEnabled(),checkoutReady:liveCheckoutReady(),paymentMode:paymentMode(),paymentConfigurationError:(paymentMode()==='razorpay_test'&&!testPaymentEnabled())||(paymentMode()==='razorpay_live'&&!liveConfigured()),freeReportsDailyCap:Number(process.env.FREE_REPORT_DAILY_LIMIT||25)});
+  if(action==='config'&&req.method==='GET')return out(res,200,{guestEnabled:guestEnabled(),configured:configured(),privatePreview:accessCodeRequired(),mode:publicLiveMode()?'verified-email-public-live':paymentMode()==='razorpay_live'?'verified-email-private-live':'verified-email-owner-preview',paymentsEnabled:paymentMode()==='razorpay_live'?liveConfigured():testPaymentEnabled(),checkoutReady:liveCheckoutReady(),paymentMode:paymentMode(),paymentConfigurationError:(paymentMode()==='razorpay_test'&&!testPaymentEnabled())||(paymentMode()==='razorpay_live'&&!liveConfigured())});
   if(!configured())fail(503,'Career Buddy has not been configured correctly.');
   // A guest may use only the Free Snapshot routes and identity upgrade endpoints.
   // Payment, coupons, coaching, owner dashboards, feedback and resume tools remain verified-only.
