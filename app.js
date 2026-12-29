@@ -115,7 +115,13 @@ async function run(work,task=null){
  if(loading)return;
  loading=true;activeProcessingTask=Boolean(task);syncBusyControls();$('processingOverlay')?.classList.remove('hidden');setProcessingInfo(task?.title||'Processing',task?.message||'Saving your progress…',task?.stages||[]);
  try{await work();}
- catch(e){notice(e.message,true);}
+ catch(e){
+   if(current==='Free'&&/Free snapshot capacity has been reached today/i.test(e.message||'')){
+    state={...(state||{}),freeSnapshotCapacityReached:true};
+    paintQuestion(true);
+   }
+   notice(e.message,true);
+  }
  finally{loading=false;activeProcessingTask=false;syncBusyControls();$('processingOverlay')?.classList.add('hidden');}
 }
 // Display only stages supported by the backend, not invented percentage progress.
@@ -277,7 +283,7 @@ function paintQuestion(free){const name=free?'free':'paid',host=$(name+'Question
   host.append(el('p','muted',free?(state.freeReportReady?'Create your concise snapshot. You can download it now or at any time in My reports.':'A required area is incomplete. Please review the missing details before requesting a snapshot.'):ready?'Your initial detailed report is included and does not cost a chat interaction.':'You can use paid coaching to provide additional examples and clarify any missing areas.'));
   if(!ready){const missing=free?(state.freeReadiness?.missing||[]):(state.readiness?.missing||[]);if(missing.length)addList(host,'Information still needed',missing);}
   if(free&&(guided.completed||0)>0){const review=el('button','secondary','← Review and change my answers');review.dataset.asyncAction='1';review.disabled=loading;review.onclick=rewindFree;host.append(review,el('p','micro','You can review your answers before generating your snapshot.'));}
-  const button=el('button','primary',free?'Generate free snapshot →':ready?'Generate detailed report →':'Ask Career Buddy for guidance →');button.dataset.asyncAction='1';if(free)button.dataset.requiresFreeReady='1';button.onclick=()=>free?generateFree():ready?generateDetailed():goCoach();button.disabled=loading||(free&&!state.freeReportReady);host.append(button);return;}
+  const button=el('button','primary',free?'Generate free snapshot →':ready?'Generate detailed report →':'Ask Career Buddy for guidance →');button.dataset.asyncAction='1';if(free)button.dataset.requiresFreeReady='1';button.onclick=()=>free?generateFree():ready?generateDetailed():goCoach();button.disabled=loading||(free&&(!state.freeReportReady||state.freeSnapshotCapacityReached));host.append(button);return;}
  host.append(el('h2','',q.text));
  const choices=el('div','answers'),inputs=[];
  const draft=free&&freeBackDraft?.id===q.id?freeBackDraft:null;
