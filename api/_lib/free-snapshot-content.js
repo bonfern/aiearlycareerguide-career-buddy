@@ -57,6 +57,74 @@ export function furtherAssessment(){
   'A personalised 30/60/90-day development plan can then be built around your evaluated results.'
  ];
 }
+const safeRoleLabel=value=>{
+ const role=normalise(value);
+ const safeCharacters=/^[\p{L}\p{N}\s&/,+().\-]+$/u.test(role);
+ const instructionLike=/(?:ignore (?:all |previous )?instructions|reveal (?:the )?(?:system )?prompt|bypass (?:the )?rules|disregard (?:your )?instructions)/i.test(role);
+ return role.length>=3&&role.length<=100&&safeCharacters&&!instructionLike?clipped(role,60):'your chosen career direction';
+};
+const isSeniorRole=value=>/\b(?:vp|vice president|senior vice president|svp|evp|director|chief|head of|cxo|ceo|coo|cfo|cto|president)\b/i.test(value||'');
+const ROLE_FAMILIES=[
+ {test:/process excellence|operational excellence|continuous improvement|lean|six sigma|business process/i,title:'Process analysis and continuous improvement',work:'Map how work currently flows, identify root causes and redesign the process around measurable customer and business outcomes.',artefact:'Create an end-to-end process map with baseline measures, pain points and a prioritised improvement backlog.'},
+ {test:/data|analytics|business intelligence|analyst|insight/i,title:'Data analysis and decision support',work:'Translate raw information into accurate analysis, clear patterns and recommendations that support a real business decision.',artefact:'Build a small dashboard or analysis note from sample data, including assumptions and three decision-relevant findings.'},
+ {test:/software|developer|engineering|technology|technical|cloud|cyber|\bit\b/i,title:'Technical solution design and delivery',work:'Convert user needs into reliable technical solutions using appropriate tools, testing, documentation and secure working practices.',artefact:'Build or outline a small working solution with requirements, test cases and a short explanation of the design choices.'},
+ {test:/project|programme|program management|pmo|scrum|agile/i,title:'Project planning and delivery control',work:'Turn an objective into a realistic delivery plan with milestones, owners, dependencies, risks and clear decision points.',artefact:'Write a one-page project plan showing scope, milestones, owners, key risks and the next governance decision.'},
+ {test:/operations|supply chain|logistics|procurement|manufacturing|service delivery/i,title:'Operational planning and performance control',work:'Balance service, cost, capacity, quality and risk while keeping daily execution visible and controlled.',artefact:'Create an operating scorecard with five measures, escalation thresholds and a short weekly review routine.'},
+ {test:/finance|account|audit|tax|treasury|commercial finance/i,title:'Financial analysis and control',work:'Interpret financial information accurately, explain the drivers and apply controls that support responsible business decisions.',artefact:'Prepare a short variance analysis or business case with assumptions, risks, controls and a recommendation.'},
+ {test:/sales|business development|account manager|customer success/i,title:'Customer and commercial execution',work:'Understand customer needs, shape a credible value proposition and manage opportunities with disciplined follow-through.',artefact:'Create an account plan or opportunity brief covering customer priorities, value, stakeholders, risks and next actions.'},
+ {test:/marketing|brand|communications|content|digital marketing/i,title:'Customer insight and campaign execution',work:'Turn audience insight into a focused proposition, channel plan, content choices and measurable campaign outcomes.',artefact:'Draft a one-page campaign brief with audience, objective, message, channels, measures and a simple test plan.'},
+ {test:/human resources|\bhr\b|talent|people|recruit/i,title:'People process and employee experience',work:'Apply people policies consistently while balancing employee experience, manager needs, data quality and organisational risk.',artefact:'Map one employee journey and propose two improvements with owners, controls and measurable experience outcomes.'},
+ {test:/product manager|product management|product owner/i,title:'Product discovery and prioritisation',work:'Clarify user problems, compare options and prioritise product work using evidence, value, feasibility and learning.',artefact:'Create a product brief with the user problem, evidence, success measures, priorities and a small validation experiment.'},
+ {test:/consult|strategy|transformation|change management/i,title:'Structured diagnosis and change delivery',work:'Frame ambiguous problems, build an evidence-based recommendation and translate it into practical change actions.',artefact:'Prepare a one-page diagnosis with evidence, options, recommendation, stakeholder impacts and implementation risks.'},
+ {test:/design|creative|ux|ui|research/i,title:'User-centred research and design',work:'Understand user needs, explore alternatives and improve a solution through clear design rationale and feedback.',artefact:'Create a small portfolio case showing the user problem, research, options, design decision and feedback received.'}
+];
+function roleFamily(label){
+ return ROLE_FAMILIES.find(item=>item.test.test(label))||{
+  title:'Role knowledge and practical application',
+  work:'Understand the core responsibilities, tools and decisions expected in the role, then practise them through realistic work examples.',
+  artefact:'Create one work sample that demonstrates a typical responsibility and explains the reasoning behind your approach.'
+ };
+}
+export function localRoleGuidance(profile={}){
+ const exploring=isExploringGoal(profile.targetGoalRole);
+ const interest=(profile.interestFields||[]).slice(0,2).join(' and ');
+ const target=safeRoleLabel(exploring?(interest||profile.targetRole):profile.targetGoalRole||profile.targetRole);
+ const family=roleFamily(`${target} ${interest}`);
+ if(isSeniorRole(target)&&!exploring){
+  return {
+   targetCompetencies:[
+    {title:'Enterprise strategy and role direction',bullets:[`Translate business priorities into a clear ${target} agenda with measurable outcomes, ownership and explicit trade-offs.`,`Demonstrate this through a one-page strategy linking priorities, decisions, risks, investment and value measures.`]},
+    {title:'Governance and execution discipline',bullets:['Set decision rights, review cadences and escalation routes across the teams responsible for delivery.','Use a governance map showing forums, owners, thresholds, dependencies and how progress will be challenged.']},
+    {title:'Commercial and value judgement',bullets:['Evaluate initiatives using customer impact, financial value, operational risk, capacity and delivery feasibility.','Prepare an investment-style case comparing options, assumptions, benefits, costs, risks and measurable value.']},
+    {title:'Executive influence and communication',bullets:['Align senior stakeholders around difficult choices while keeping recommendations concise, evidence-based and outcome focused.','Practise a five-minute executive briefing supported by one page of decisions, evidence and requested actions.']},
+    {title:'Leadership and capability building',bullets:['Build accountable teams, coach leaders and create repeatable standards that improve performance at enterprise scale.','Show a capability plan covering critical roles, development priorities, coaching actions and success measures.']}
+   ],
+   nextSteps:[
+    {title:'Benchmark the executive role',bullets:[`Compare three current ${target} role profiles and identify the repeated enterprise outcomes, decision rights and leadership expectations.`,'Separate strategic accountabilities from functional tasks and note the evidence expected at executive level.']},
+    {title:'Write a one-page strategic agenda',bullets:[`Define three priorities a ${target} should lead, including value, stakeholders, risks and the decisions required.`,'Add measurable outcomes and a review cadence so the agenda can be challenged rather than remaining aspirational.']},
+    {title:'Create a governance example',bullets:['Map one cross-functional initiative with sponsors, owners, forums, escalation thresholds and benefit measures.','Explain how you would resolve one realistic conflict between speed, value, control and stakeholder expectations.']},
+    {title:'Strengthen executive evidence',bullets:['Write two concise examples showing enterprise scope, difficult decisions, stakeholder influence and measurable outcomes.','Mark any missing evidence honestly and define a project or assignment that could build it credibly.']},
+    {title:'Obtain senior-level feedback',bullets:[`Ask an executive or experienced ${target} to challenge your strategic agenda and leadership evidence.`,'Record three specific changes, then revise the documents and retain both versions as proof of learning.']}
+   ]
+  };
+ }
+ return {
+  targetCompetencies:[
+   {title:family.title,bullets:[family.work,family.artefact]},
+   {title:'Structured problem-solving and judgement',bullets:['Break ambiguous problems into evidence, options, assumptions and trade-offs before recommending a practical course of action.','Show your reasoning in a short decision note that compares alternatives and explains why one option is preferred.']},
+   {title:'Planning and dependable delivery',bullets:['Organise work into clear priorities, milestones, owners and checks so commitments remain realistic and visible.','Use a simple delivery plan that records dependencies, risks, completion evidence and the next review point.']},
+   {title:'Stakeholder communication and collaboration',bullets:['Adapt your message to the audience, listen for concerns and agree clear actions, owners and follow-up.','Prepare a concise update that explains the issue, evidence, recommendation, decision needed and next steps.']},
+   {title:'Measurement and continuous learning',bullets:['Define what good performance looks like, review evidence and adjust the approach when results differ from expectations.','Keep a short learning log linking feedback, changes made, work produced and the result of each improvement.']}
+  ],
+  nextSteps:[
+   {title:'Study the role at the right level',bullets:[`Compare two current ${target} descriptions and list the repeated responsibilities, tools and level expectations.`,'Separate must-have responsibilities from learnable preferences and note where your current evidence is strongest.']},
+   {title:'Create a practical work sample',bullets:[family.artefact,'Add a short explanation of the problem, your approach, key decisions and what success would look like.']},
+   {title:'Build an evidence bank',bullets:[`Write three examples from work, study or projects that relate to the responsibilities of ${target}.`,'For each example, record the situation, your action, the result and what you would improve next time.']},
+   {title:'Get targeted feedback',bullets:[`Ask a practitioner or hiring manager to review one ${target} work sample against real role expectations.`,'Record three specific improvements, revise the work and keep the feedback as part of your evidence.']},
+   {title:'Plan four weeks of progress',bullets:['Choose one role skill to practise each week and define a visible output before the week begins.','Schedule a final review to compare your outputs with role requirements and decide the next development priority.']}
+  ]
+ };
+}
 function localInsights(profile={},roleGuidance={}){
  // A cautious fallback if the model fails. It does not invent skills or guarantee a job match.
  const strengths=(profile.personalStrengths||[]).slice(0,2).join(' and ')||'your stated strengths';

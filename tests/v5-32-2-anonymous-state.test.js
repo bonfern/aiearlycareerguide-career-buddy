@@ -32,7 +32,7 @@ test('landing initialization does not retry the same failed state request',()=>{
  assert.match(app,/else state=\(await api\('state'\)\)\.state/);
 });
 
-test('landing API cache-bust version matches the anonymous-state hotfix',()=>{
- assert.match(html,/style\.css\?v=5\.32\.2/);
- assert.match(html,/app\.js\?v=5\.32\.2/);
+test('landing API cache-bust version matches the current reliability release',()=>{
+ assert.match(html,/style\.css\?v=5\.33\.0/);
+ assert.match(html,/app\.js\?v=5\.33\.0/);
 });
