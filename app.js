@@ -1,10 +1,10 @@
-/* Career Buddy V5.32.2: repeat reviews, visible chat responses, credit status and coaching guide. */
+/* Career Buddy V5.33.0: reliable free snapshots, one-browser enforcement and responsive polish. */
 const $=id=>document.getElementById(id);
 const APP_BASE=window.location.pathname.startsWith('/professionals/') || window.location.pathname==='/professionals' ? '/professionals' : '';
 const servicePath=()=>`${APP_BASE}/api/service`;
 const CONSENT_VERSION='career-buddy-privacy-2026-10-27';
 function browserId(){
- try{const key='cb-free-browser-id-v1';let value=localStorage.getItem(key);
+ try{const key='cb-free-browser-id-v2';let value=localStorage.getItem(key);
   if(!value){value=crypto.randomUUID();localStorage.setItem(key,value);}return value;
  }catch{return '';}
 }
@@ -17,7 +17,19 @@ let reportPolling=false,reportProgressText='',reportPhase='starting',assessmentP
 const uuid=()=>crypto.randomUUID();
 const money=n=>`₹${Number(n||0).toLocaleString('en-IN')}`;
 const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=String(text);return node;};
-async function api(action,data){const r=await fetch(`${servicePath()}?action=${encodeURIComponent(action)}`,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json','X-Buddy-Browser-Id':browserId()}:{'X-Buddy-Browser-Id':browserId()},body:data?JSON.stringify(data):undefined});let out={};try{out=await r.json();}catch{}if(!r.ok)throw Error(out.error||`Request failed (${r.status})`);return out;}
+async function api(action,data,options={}){
+ const controller=options.timeoutMs?new AbortController():null;
+ const timer=controller?setTimeout(()=>controller.abort(),options.timeoutMs):null;
+ try{
+  const r=await fetch(`${servicePath()}?action=${encodeURIComponent(action)}`,{method:data?'POST':'GET',credentials:'same-origin',headers:data?{'Content-Type':'application/json','X-Buddy-Browser-Id':browserId()}:{'X-Buddy-Browser-Id':browserId()},body:data?JSON.stringify(data):undefined,signal:controller?.signal});
+  let out={};try{out=await r.json();}catch{}
+  if(!r.ok)throw Error(out.error||`Request failed (${r.status})`);
+  return out;
+ }catch(e){
+  if(e?.name==='AbortError')throw Error(options.timeoutMessage||'The request took too long. Please try again.');
+  throw e;
+ }finally{if(timer)clearTimeout(timer);}
+}
 // Funnel events are pseudonymous, never contain career answers or email, and never block the experience.
 function track(event){void api('funnelEvent',{event}).catch(()=>{});}
 function startVerification(intent='save'){
@@ -60,7 +72,8 @@ function show(screen){
  // Purchase access controls belong in My reports, never above assessment questions or coaching.
  const recoverable=Boolean(screen==='Reports'&&state?.email&&state?.emailVerified===false&&['paid','coach'].includes(state.tier));
  $('paidRecoveryPanel')?.classList.toggle('hidden',!recoverable);if(recoverable)$('paidRecoveryEmail').textContent=`Current purchase email: ${state.email}`;
- $('signOutButton').textContent=state?.guest?'End guest session':'Sign out';
+ $('signOutButton').textContent='Sign out';
+ $('signOutButton').classList.toggle('hidden',Boolean(state?.guest));
  $('feedbackAdminLink')?.classList.toggle('hidden',!state?.feedbackAdmin);
  $('analyticsAdminLink')?.classList.toggle('hidden',!state?.feedbackAdmin);
  $('testerTools').classList.toggle('hidden',!state||state.mode!=='preview');$('signedEmail').textContent=state?.email?`${state.emailVerified===false?'Checkout email (not verified)':'Verified as'} ${state.email}`:'';
@@ -517,7 +530,26 @@ function paintReports(){const host=$('reportsList');host.replaceChildren();funct
  if(state.freeReport){const b=el('button','secondary','Continue with Career Buddy →');b.onclick=goCoach;host.append(b);}
  if(!state.freeReport&&!state.reportGenerated&&!state.resumeReviews?.length)host.append(el('p','muted','Your reports will appear here after you generate them.'));
 }
-async function generateFree(){await run(async()=>{notice('Generating your short free snapshot…');state=(await api('freeReport',{requestId:uuid()})).state;notice('Your free snapshot is saved and ready to download.');show('Snapshot');paint();},{title:'Creating your free career snapshot',message:'Preparing your career profile and relevant skills. This may take a minute on slower requests.'});}
+async function recoverFreeSnapshot(){
+ for(const wait of [500,900,1400]){
+  await new Promise(resolve=>setTimeout(resolve,wait));
+  try{const restored=(await api('state',undefined,{timeoutMs:8000})).state;if(restored?.freeReport)return restored;}catch{}
+ }
+ return null;
+}
+async function generateFree(){
+ const requestId=uuid();
+ await run(async()=>{
+  notice('Creating your free snapshot…');let result;
+  try{result=await api('freeReport',{requestId},{timeoutMs:35000,timeoutMessage:'Your snapshot is taking longer than expected. Checking whether it was saved…'});}
+  catch(error){
+   const restored=await recoverFreeSnapshot();
+   if(!restored)throw error;
+   result={state:restored,notice:'Your snapshot was completed and safely restored.'};
+  }
+  state=result.state;notice(result.notice||'Your free snapshot is saved and ready to download.');show('Snapshot');paint();
+ },{title:'Creating your free career snapshot',message:'Preparing your career profile and practical next steps. Most snapshots are ready within 30 seconds.',stages:['Reviewing your answers','Preparing role-relevant guidance','Saving your snapshot']});
+}
 let razorpayLibraryPromise=null;
 function loadRazorpayCheckout(){
  if(window.Razorpay)return Promise.resolve();
@@ -779,7 +811,7 @@ async function init(){track('landing_view');$('processingOverlay')?.classList.re
  if(state){flow=state.journeyPreference||'free';if(state.tier==='paid'){show('Paid');paint();}else if(state.tier==='coach'){show('Coach');paint();}else show('Choose');}
  else show('Choose');$('processingOverlay')?.classList.add('hidden');}
 $('resumeReviewOpen').onclick=()=>toggleResumeReview(true);$('closeResumeReview').onclick=()=>toggleResumeReview(false);$('submitResumeReview').onclick=submitResumeReview;$('coachResumeText').oninput=()=>{$('resumeReviewChars').textContent=`${$('coachResumeText').value.length.toLocaleString()} / 16,000 characters`;};
-$('chooseAssessment').onclick=()=>choose('free');$('backToChoice').onclick=()=>show('Choose');$('homeButton').onclick=()=>show('Choose');$('myReportsButton').onclick=()=>{show('Reports');paint();};$('premiumNavButton').onclick=goPremium;$('coachNavButton').onclick=goCoach;$('signOutButton').onclick=async()=>{await run(async()=>{await api('logout',{});state=null;notice('Session ended. You can start a new free snapshot.');show('Choose');});};
+$('chooseAssessment').onclick=()=>choose('free');$('backToChoice').onclick=()=>show('Choose');$('homeButton').onclick=()=>show('Choose');$('myReportsButton').onclick=()=>{show('Reports');paint();};$('premiumNavButton').onclick=goPremium;$('coachNavButton').onclick=goCoach;$('signOutButton').onclick=async()=>{await run(async()=>{await api('logout',{});state=null;notice('Signed out. Use the same verified email to return to your saved assessment.');show('Choose');});};
 $('loginForm').onsubmit=async e=>{e.preventDefault();await run(async()=>{if(!configured)throw Error('The service is currently unavailable. Please contact support.');if(!$('privacyConsent').checked||!$('adultConsent').checked)throw Error('Please review the privacy notice and age requirement.');await api('requestCode',{email:$('emailAddress').value.trim(),previewCode:$('accessCode').value,privacyConsent:true,adultConsent:true,consentVersion:CONSENT_VERSION});$('loginForm').classList.add('hidden');$('verifyForm').classList.remove('hidden');$('authHelp').textContent='Code sent. Check your email and enter the six digits below.';toPageStart('Login');});};
 $('verifyForm').onsubmit=async e=>{e.preventDefault();await run(async()=>{
  state=(await api('verifyCode',{email:$('emailAddress').value.trim(),previewCode:$('accessCode').value,code:$('otpCode').value.trim()})).state;

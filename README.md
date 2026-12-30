@@ -1,27 +1,80 @@
-**Current release: V5.32.2** — Current-role capture, seniority-aligned snapshots, combined no-OTP paid checkout and email return links. See [V5_32_2_RELEASE_NOTES.md](V5_32_2_RELEASE_NOTES.md).
+# AI Early Career Guide - Career Buddy
 
-## V5.30 coaching experience update
+**Current release: V5.33.0**
 
-This release builds on V5.29 and improves repeat resume reviews (5 credits each), chat loading/reply visibility, composer-side low-credit notices, and a collapsible coaching guide. See [V5_30_RELEASE_NOTES.md](V5_30_RELEASE_NOTES.md) for the implementation, tests and deployment checklist. No pricing, scoring or payment rules were changed.
+Career Buddy is the professional career-guidance application deployed under:
 
-**Previous: V5.29** — Owner email OTP login on both admin dashboards and `/admin/analytics` for production Free/Premium/Buddy usage and conversions. See `V5_29_RELEASE_NOTES.md`.
+`https://www.aiearlycareerguide.com/professionals/`
 
-> **Latest release:** V5.32.2 — see [V5_32_2_RELEASE_NOTES.md](V5_32_2_RELEASE_NOTES.md) for the updated role-specific Free Snapshot, no-OTP paid checkout, paid recovery links and release testing.
+Deploy this project from the `aiearlycareerguide-career-buddy` repository. Do not upload it to the student assessment or main-website repository.
 
-**Latest release: V5.26.** See `V5_26_PREMIUM_NAVIGATION_FIX.md` for the Premium Assessment navigation fix and `FIRESTORE_COUPONS_GUIDE.md` for coupons.
+## What V5.33.0 changes
 
-# AI Early Career Guide — Career Buddy V5.26
+- Removes all overall and network-based daily limits from the Free Career Snapshot.
+- Enforces only one free assessment per browser, enabled by default.
+- Claims the browser atomically at assessment start and restores the same unfinished guest session when possible.
+- Uses at most one bounded AI provider call per Free Snapshot request and always falls back to deterministic role-aware guidance if AI is slow or unavailable.
+- Adds client-side timeout recovery so a saved snapshot is restored after an interrupted response.
+- Uses new V2 guest, browser-claim and funnel namespaces for a clean testing generation.
+- Improves desktop and mobile visual hierarchy, focus states, form spacing, touch targets and footer readability.
+- Synchronizes duplicate deployment files and adds current regression coverage.
 
-Separate Career Buddy application behind **https://www.aiearlycareerguide.com/professionals/**, deployed from the GitHub repository `aiearlycareerguide-career-buddy`. Do not upload to the old Professional Assessment or the main-website repository.
+See [V5_33_RELEASE_NOTES.md](V5_33_RELEASE_NOTES.md) for the detailed implementation and deployment checklist.
 
-**Latest: V5.31** — Guest Free Career Snapshot, optional verified account for saving and paid upgrades, first-party funnel analytics, and mobile CTA improvements. See [V5_31_RELEASE_NOTES.md](V5_31_RELEASE_NOTES.md).
+## Free Career Discovery
 
-## Current Free Career Discovery
+The free journey asks eight short questions, with a conditional ninth career-interests question when the user is still exploring. It creates a concise career snapshot with:
 
-Eight questions, including the current designation, with a conditional ninth **career interests** question when the user is still exploring. Multi-select questions allow **up to three** answers. The new free snapshot is a concise two-page career discovery report: current career direction and self-reported strengths; a transferable advantage; one target-specific pathway for a named role (or three exploratory alternatives when undecided); and three immediate next moves. A short final section describes what the paid competency assessment evaluates. It does not publish readiness scores, detailed skill gaps, certifications, interview banks or a 30/60/90-day roadmap. Free answers and Back do not use AI tokens.
+- current direction and self-reported strengths;
+- role-relevant competencies;
+- a transferable advantage;
+- one target pathway, or three exploratory alternatives;
+- three practical next moves;
+- a description of what the paid competency assessment evaluates.
 
-**Historical changes:** see [V5_26_PREMIUM_NAVIGATION_FIX.md](V5_26_PREMIUM_NAVIGATION_FIX.md) for the missing answer-saving handler. V5.25 assessment recovery and messaging changes remain included. Free discovery remains unchanged from V5.24.
+The free report does not claim verified competence, job readiness, guaranteed outcomes or a detailed paid development roadmap.
 
-## Local validation
+## Testing
 
-Run `npm test`. The production app requires existing Firebase, Resend, OpenAI, Razorpay and signed-session configuration. See [PRODUCTION-SETUP.md](PRODUCTION-SETUP.md) for infrastructure settings. Keep live payment security settings unchanged unless deliberately verifying a live transaction. Old release notes remain as historical references only.
+Run the maintained current-release regression suite:
+
+```bash
+npm test
+```
+
+Run the focused V5.33 release checks:
+
+```bash
+npm run test:v533
+```
+
+The full historical compatibility suite is retained for audit purposes:
+
+```bash
+npm run test:legacy
+```
+
+Some historical tests assert product behaviour that was deliberately replaced in later releases; they are not the current deployment gate.
+
+## Free-test data reset
+
+V5.33.0 uses new V2 anonymous namespaces, so older free attempts do not block a fresh deployment test. Physical deletion is optional and deliberately guarded:
+
+```bash
+CONFIRM_FREE_TEST_LOG_RESET=DELETE_FREE_TEST_LOGS npm run reset:free-test-logs
+```
+
+The command requires `FIREBASE_SERVICE_ACCOUNT_JSON` and deletes only anonymous Free Snapshot sessions, browser claims, free funnel counters and free-snapshot usage records. It does not delete verified accounts, payments, coupons or premium reports.
+
+## Production configuration
+
+The existing Firebase, OpenAI, Resend, Razorpay and signed-session settings remain required. See [PRODUCTION-SETUP.md](PRODUCTION-SETUP.md).
+
+Important V5.33 settings:
+
+- Leave `ENFORCE_FREE_BROWSER_LIMIT` unset in production. The default is enabled.
+- Use `ENFORCE_FREE_BROWSER_LIMIT=0` only for intentional local QA.
+- Former variables `FREE_REPORT_DAILY_LIMIT`, `GUEST_REPORTS_PER_IP_DAY` and `GUEST_STARTS_PER_IP_DAY` are no longer used.
+- Set `FREE_SNAPSHOT_PERSONAL_AI=0` only when deliberately forcing the deterministic local Free Snapshot mode.
+
+Keep live payment security settings unchanged unless you are deliberately validating a live transaction.
